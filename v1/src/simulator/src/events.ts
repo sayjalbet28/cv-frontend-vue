@@ -242,6 +242,8 @@ export function copy(copyList: any[], cutflag: boolean = false): string | undefi
     }
   }
   tempScope.backups = globalScope.backups;
+  // Copying doesn't edit the circuit, so keep redo available. Cutting does, so let it reset.
+  if (!cutflag) tempScope.history = globalScope.history;
   for (let i = 0; i < updateOrder.length; i++) {
     let prevLength = globalScope[updateOrder[i]].length; // LOL length of list will reduce automatically when deletion starts
     for (let j = 0; j < globalScope[updateOrder[i]].length; j++) {

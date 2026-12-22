@@ -6,6 +6,7 @@ import decoderCircuitData from './circuits/Decoders-plexers-circuitdata.json';
 import { checkIfBackup, scheduleBackup } from '../src/data/backupCircuit';
 import undo from '../src/data/undo';
 import redo from '../src/data/redo';
+import { copy } from '../src/events';
 import { scopeList } from '../src/circuit';
 import { errorDetectedGet, errorDetectedSet, play } from '../src/engine';
 import save from '../src/data/save';
@@ -249,6 +250,35 @@ describe('data dir working', () => {
             errorLog.mockRestore();
             errorDetectedSet(originalError);
         }
+    });
+    test('copy preserves redo history while cut clears it', () => {
+        const setUpUndoneEdit = () => {
+            load(decoderCircuitData);
+            scheduleBackup();
+            const originalX = globalScope.Input[0].x;
+            globalScope.Input[0].x += 50;
+            const movedX = globalScope.Input[0].x;
+            scheduleBackup();
+            undo();
+            expect(globalScope.Input[0].x).toBe(originalX);
+            expect(globalScope.history).toHaveLength(1);
+            return movedX;
+        };
+
+        // Copy does not edit the circuit, so redo must still work.
+        const movedX = setUpUndoneEdit();
+        copy([globalScope.Input[0]]);
+        scheduleBackup(); // what the next mouse click does
+        expect(globalScope.history).toHaveLength(1);
+        redo();
+        expect(globalScope.Input[0].x).toBe(movedX);
+
+        // Cut edits the circuit, so the old redo state must be dropped.
+        setUpUndoneEdit();
+        const inputCount = globalScope.Input.length;
+        copy([globalScope.Input[0]], true);
+        expect(globalScope.Input).toHaveLength(inputCount - 1);
+        expect(globalScope.history).toHaveLength(0);
     });
 
     test('save updated circuit_data', () => {
